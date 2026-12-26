@@ -1,5 +1,5 @@
 FONT_NAME = "Malgun Gothic"
-APP_VERSION = "v1.8.0"
+APP_VERSION = "v1.8.1"
 TARGET_EXTENSIONS = ('.snbt', '.json', '.lang', '.hqm')
 SCAN_IGNORE_DIRS = {
     '.git', '.venv', '__pycache__',
@@ -291,7 +291,7 @@ def has_non_latin(text, target_lang="한국어 (Korean)"):
     return has_hangul(text)
 
 
-GITHUB_REPO_URL = "https://github.com/TEiBA38/QuestTranslato"
+GITHUB_REPO_URL = "https://github.com/TEiBA38/QuestTranslator"
 
 # 공식 GitHub Mark 화이트 실루엣 투명 아이콘 (40x40 PNG Base64)
 GITHUB_ICON_B64 = (

@@ -113,7 +113,7 @@ class TestTranslationEngines(unittest.TestCase):
 
             self.assertEqual(out, ["안녕", "세계"])
             self.assertEqual(calls[0], 2)
-            self.assertEqual(captured[0]["headers"].get("HTTP-Referer"), "https://github.com/TEiBA38/QuestTranslato")
+            self.assertEqual(captured[0]["headers"].get("HTTP-Referer"), "https://github.com/TEiBA38/QuestTranslator")
             self.assertEqual(captured[0]["headers"].get("X-Title"), "Quest Translator Pro")
             self.assertEqual(captured[0]["json"].get("max_tokens"), 8192)
             self.assertEqual(captured[0]["timeout"], 90)

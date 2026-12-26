@@ -1329,7 +1329,7 @@ def translate_local_ai(text_list, base_url, model_name, api_key=None, log_callba
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
     if is_openrouter:
-        headers["HTTP-Referer"] = "https://github.com/TEiBA38/QuestTranslato"
+        headers["HTTP-Referer"] = "https://github.com/TEiBA38/QuestTranslator"
         headers["X-Title"] = "Quest Translator Pro"
 
     system_prompt, input_json = _build_chat_batch_prompt(unique_unresolved, target_lang, glossary=glossary, use_id_mapping=False)
@@ -1590,7 +1590,7 @@ def auto_extract_glossary(text_samples, engine_key, api_key, ai_model=None, targ
             headers = {"Content-Type": "application/json"}
             if api_key: headers["Authorization"] = f"Bearer {api_key}"
             if "openrouter.ai" in url.lower():
-                headers["HTTP-Referer"] = "https://github.com/TEiBA38/QuestTranslato"
+                headers["HTTP-Referer"] = "https://github.com/TEiBA38/QuestTranslator"
                 headers["X-Title"] = "Quest Translator Pro"
             payload = {"model": model_name, "messages": [{"role": "user", "content": prompt}], "temperature": 0.3}
             translation_memory.record_api_call(1)

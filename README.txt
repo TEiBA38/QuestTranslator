@@ -7,8 +7,8 @@ QuestTranslatorPro (퀘스트 번역기 프로) 🍄
 마인크래프트 모드팩 퀘스트, 아이템, 가이드북 전체 통합 AI 번역 솔루션  
 복잡한 파일 구조와 코드(색상 코드, 아이템 NBT, 매크로)를 손상시키지 않고 텍스트만 안전하고 완벽하게 번역합니다.
 
-![GitHub Release (https://img.shields.io/github/v/release/TEiBA38/QuestTranslato?color=orange&logo=github)](https://github.com/TEiBA38/QuestTranslato/releases/latest)
-![Platform (https://img.shields.io/badge/Platform-Windows-blue?logo=windows)](https://github.com/TEiBA38/QuestTranslato/releases/latest)
+![GitHub Release (https://img.shields.io/github/v/release/TEiBA38/QuestTranslator?color=orange&logo=github)](https://github.com/TEiBA38/QuestTranslator/releases/latest)
+![Platform (https://img.shields.io/badge/Platform-Windows-blue?logo=windows)](https://github.com/TEiBA38/QuestTranslator/releases/latest)
 
 ---
 
@@ -162,7 +162,7 @@ QuestTranslatorPro (퀘스트 번역기 프로) 🍄
     'dist/translation_modpack/' 폴더로 이동합니다.
     공유할 모드팩 파일(예: 'translation_memory_modpack_StaTech_Industry_2.json')을 복사하여 친구나 커뮤니티에 전달합니다.
 2. 수신자 (받는 사람):
-    GitHub 최신 릴리즈 페이지 (https://github.com/TEiBA38/QuestTranslato/releases/latest)에서 최신 프로그램을 다운로드받고 압축을 풉니다.
+    GitHub 최신 릴리즈 페이지 (https://github.com/TEiBA38/QuestTranslator/releases/latest)에서 최신 프로그램을 다운로드받고 압축을 풉니다.
     전달받은 '.json' 파일을 자신의 'dist/translation_modpack/' 폴더 안에 넣습니다.
     'QuestTranslatorPro.exe'를 실행하고 해당 모드팩을 번역하면, API 호출 0회, 100% 즉시 완벌 번역이 완성됩니다!
 
@@ -204,5 +204,5 @@ QuestTranslatorPro (퀘스트 번역기 프로) 🍄
 
 ---
 
-버그 제보 및 건의사항은 앱 내 [💬 피드백 / 버그 제보] 버튼 또는 GitHub Issues (https://github.com/TEiBA38/QuestTranslato/issues)를 이용해 주세요!  
+버그 제보 및 건의사항은 앱 내 [💬 피드백 / 버그 제보] 버튼 또는 GitHub Issues (https://github.com/TEiBA38/QuestTranslator/issues)를 이용해 주세요!  
 도움이 되셨다면 상단의 Star(⭐) 버튼과 커피 한 잔 부탁드립니다! ☕

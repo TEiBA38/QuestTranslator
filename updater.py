@@ -14,7 +14,7 @@ import customtkinter as ctk
 import tkinter as tk
 from constants import APP_VERSION, FONT_NAME
 
-GITHUB_REPO = "TEiBA38/QuestTranslato"
+GITHUB_REPO = "TEiBA38/QuestTranslator"
 GITHUB_LATEST_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 
 
