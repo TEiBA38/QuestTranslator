@@ -1136,7 +1136,7 @@ class TranslationMixin:
     def run_zip_file(self):
         self._get_job_runner().run_zip_file()
 
-    def _translate_jobs_parallel(self, jobs, api_key, is_paid, ai_model=None, target_lang="한국어 (Korean)", on_job_completed=None, engine_key="gemini_batch"):
+    def _translate_jobs_parallel(self, jobs, api_key, is_paid, ai_model=None, target_lang="한국어 (Korean)", on_job_completed=None, engine_key="gemini_batch", custom_url=None):
         all_targets = []
         for job in jobs:
             job["tasks_total"] = len(job["targets"])
@@ -1158,8 +1158,16 @@ class TranslationMixin:
         def check_cancel():
             return self.is_cancelled()
 
+        engine_label = {
+            "gemini_batch": "Gemini",
+            "local_ai": "Local AI",
+            "claude": "Claude",
+            "deepseek": "DeepSeek",
+            "openai": "OpenAI",
+        }.get(engine_key, engine_key)
+
         def prog_cb(c, t):
-            self.set_status(f"⏳ 묶음 번역 진행 중... [{c}/{t}]")
+            self.set_status(f"⏳ {engine_label} 묶음 번역 진행 중... [{c}/{t}]")
             self.update_progress(c / t if t > 0 else 1)
 
         glossary_map = self.app_state.glossaries_by_lang.get(target_lang, {}) or getattr(self.app_state, 'glossary', {}) or {}
@@ -1178,7 +1186,8 @@ class TranslationMixin:
             glossary=glossary_map,
             ai_model=ai_model,
             target_lang=target_lang,
-            log_prefix="모드팩 퀘스트 번역 중"
+            log_prefix="모드팩 퀘스트 번역 중",
+            custom_url=custom_url
         )
 
         for (job, item), trans in zip(all_targets, translated_texts):
@@ -1667,7 +1676,11 @@ class TranslationMixin:
                 
             def on_translation_success(self, modpack_path):
                 if not self.is_cancelled():
+                    from state_manager import format_model_display
                     self.app.app_state.translated_history[modpack_path] = time.strftime("%Y-%m-%d %H:%M:%S")
+                    self.app.app_state.record_translation_model(
+                        modpack_path, "quest", format_model_display(engine_key, ai_model, custom_url)
+                    )
                     self.app.after(0, self.app.save_user_settings)
                     # 퀘스트 번역 완료 후 모드팩 선택 화면으로 전환되거나 선택이 초기화되지 않고 현재 번역 화면을 그대로 유지
                     self.app.after(0, lambda: getattr(self.app, "show_translate_screen")(force=True))
@@ -1746,6 +1759,9 @@ class TranslationMixin:
             if 'patchouli_map' not in locals() or patchouli_map is None: patchouli_map = {}
             if patchouli_map or lang_map or custom_map:
                 import mod_jar_extractor
+                from state_manager import format_model_display
+
+                model_display = format_model_display(config.engine_key, config.ai_model, config.custom_url)
 
                 # 인스턴스 폴더명 감지 (예: "All the Mods 9")
                 modpack_name = os.path.basename(modpack_dir.rstrip(os.sep))
@@ -1760,7 +1776,7 @@ class TranslationMixin:
                     temp_rp_dir = os.path.join(temp_session_logger.get_temp_dir(), "resourcepacks")
                     os.makedirs(temp_rp_dir, exist_ok=True)
                     output_zip = os.path.join(temp_rp_dir, pack_filename)
-                    mod_jar_extractor.create_combined_resource_pack(lang_map, patchouli_map, output_zip, modpack_dir=modpack_dir, custom_map=custom_map, append_english=append_english_enabled)
+                    mod_jar_extractor.create_combined_resource_pack(lang_map, patchouli_map, output_zip, modpack_dir=modpack_dir, custom_map=custom_map, append_english=append_english_enabled, model_name=model_display)
                     self.log(f"🛡️ [디버그 모드] 원본 모드팩 보호: 실제 resourcepacks 생성을 차단하고 임시 폴더에만 격리 저장했습니다.\n경로: {output_zip}")
                 else:
                     # 마인크래프트 resourcepacks 폴더 자동 생성 보장 및 루트 중복 복제 방지
@@ -1774,8 +1790,10 @@ class TranslationMixin:
                         except Exception:
                             pass
 
-                    mod_jar_extractor.create_combined_resource_pack(lang_map, patchouli_map, output_zip, modpack_dir=modpack_dir, custom_map=custom_map, append_english=append_english_enabled)
-                    self.log(f"🎉 통합 리소스팩 생성 완료!\n파일명: {pack_filename}\n경로: {output_zip}")
+                    mod_jar_extractor.create_combined_resource_pack(lang_map, patchouli_map, output_zip, modpack_dir=modpack_dir, custom_map=custom_map, append_english=append_english_enabled, model_name=model_display)
+                    self.app_state.record_translation_model(modpack_dir, "pack", model_display)
+                    self.after(0, self.save_user_settings)
+                    self.log(f"🎉 통합 리소스팩 생성 완료!\n파일명: {pack_filename}\n사용 모델: {model_display}\n경로: {output_zip}")
 
                 self.log("\n" + translation_memory.get_cache_stats_summary(target_lang))
 

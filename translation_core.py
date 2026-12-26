@@ -200,10 +200,17 @@ def run_zip_translation_logic(context: TranslationUIContext, zip_path, engine_ke
             context.log("⚠️ 번역할 대상 파일을 찾을 수 없습니다.")
             return
 
-        mode_str = "[유료/초고속]" if (engine_key == "gemini_batch" and is_paid) else "[무료/안전대기]" if engine_key == "gemini_batch" else "[초고속]"
+        if engine_key == "gemini_batch":
+            mode_str = "[유료/초고속]" if is_paid else "[무료/안전대기]"
+        elif engine_key == "local_ai":
+            mode_str = "[유료/병렬 초고속]" if is_paid else "[로컬/순차]"
+        else:
+            mode_str = "[초고속]"
+        from state_manager import format_model_display
         engine_label = next((name for name, key in ENGINES.items() if key == engine_key), engine_key)
+        model_display = format_model_display(engine_key, ai_model, custom_url)
         context.log(f"\n🎯 총 {total_files}개 파일 압축 번역 시작... {mode_str}")
-        context.log(f"🧩 선택 옵션: 엔진={engine_label} / 모드={mode_str}")
+        context.log(f"🧩 선택 옵션: 엔진={engine_label} / 모델={model_display} / 모드={mode_str}")
 
         jobs = []
         skipped_no_targets = 0
@@ -235,14 +242,14 @@ def run_zip_translation_logic(context: TranslationUIContext, zip_path, engine_ke
             # 1. 한글 또는 목표 언어 비라틴 문자가 이미 포함된 경우 -> 이미 번역됨
             if has_non_latin(clean_text, target_lang=target_lang):
                 return False
-            words = clean_text.split()
-            # 2. 3단어 이상의 긴 문장인데 목표 언어 문자가 없다면 100% 미번역 본문
-            if len(words) >= 3:
-                return True
-            # 3. 1~2단어 짧은 고유명사/약어/티어 명칭:
+            # 2. 코드/식별자/번역 키/이미지 태그({interactions...}, {image:...}) 선제 필터링
             from translation_engines import is_code_or_id
             if is_code_or_id(clean_text):
                 return False
+            words = clean_text.split()
+            # 3. 3단어 이상의 긴 문장인데 목표 언어 문자가 없다면 100% 미번역 본문
+            if len(words) >= 3:
+                return True
             # 이미 번역 메모리(캐시)에 등록되어 있는 문장이면 (원문 유지 번역 포함) 번역 완료로 판정
             cached = (translation_memory.get_cached_translation(clean_text, target_lang) or
                       translation_memory.get_cached_item_translation(clean_text, target_lang) or
@@ -480,8 +487,8 @@ def run_zip_translation_logic(context: TranslationUIContext, zip_path, engine_ke
                 _save_progress(out_dir, completed_set)
 
             if getattr(context.app, "_translate_jobs_parallel", None):
-                if engine_key in ("gemini_batch", "openai", "claude", "deepseek"):
-                    context.app._translate_jobs_parallel(jobs, api_key, is_paid, ai_model=ai_model, target_lang=target_lang, on_job_completed=on_job_completed, engine_key=engine_key)
+                if engine_key in ("gemini_batch", "local_ai", "openai", "claude", "deepseek"):
+                    context.app._translate_jobs_parallel(jobs, api_key, is_paid, ai_model=ai_model, target_lang=target_lang, on_job_completed=on_job_completed, engine_key=engine_key, custom_url=custom_url)
                 else:
                     context.app._translate_jobs_sequential(jobs, engine_key, api_key, is_paid, ai_model=ai_model, target_lang=target_lang, on_job_completed=on_job_completed, custom_url=custom_url)
 

@@ -345,6 +345,21 @@ def _run_batch_jobs(items, text_extractor, engine_key, api_key, is_paid, log_cal
                 import translation_engines
                 chunks = _chunk_entries_by_points(llm_target_entries, max_points=200, max_chars=6500)
                 worker_count = min(translation_engines.get_paid_worker_limit(engine_key), len(chunks) or 1)
+            elif engine_key == "local_ai":
+                chunks = []
+                cur_chunk = []
+                cur_chars = 0
+                for entry in llm_target_entries:
+                    entry_len = len(entry[1])
+                    if cur_chunk and (len(cur_chunk) >= 40 or cur_chars + entry_len > 4500):
+                        chunks.append(cur_chunk)
+                        cur_chunk = []
+                        cur_chars = 0
+                    cur_chunk.append(entry)
+                    cur_chars += entry_len
+                if cur_chunk:
+                    chunks.append(cur_chunk)
+                worker_count = min(8, len(chunks) or 1)
             else:
                 batch_size = 50
                 chunks = [llm_target_entries[i:i + batch_size] for i in range(0, total_llm, batch_size)]
@@ -404,8 +419,22 @@ def _run_batch_jobs(items, text_extractor, engine_key, api_key, is_paid, log_cal
             # 무료 5 RPM 제미나이(3.8-flash/4-hydrogen), Local AI, 또는 순차 번역
             if engine_key == "gemini_batch":
                 seq_chunks = _chunk_entries_by_points(llm_target_entries, max_points=200, max_chars=6500)
+            elif engine_key == "local_ai":
+                seq_chunks = []
+                cur_chunk = []
+                cur_chars = 0
+                for entry in llm_target_entries:
+                    entry_len = len(entry[1])
+                    if cur_chunk and (len(cur_chunk) >= 20 or cur_chars + entry_len > 1800):
+                        seq_chunks.append(cur_chunk)
+                        cur_chunk = []
+                        cur_chars = 0
+                    cur_chunk.append(entry)
+                    cur_chars += entry_len
+                if cur_chunk:
+                    seq_chunks.append(cur_chunk)
             else:
-                batch_size = 40 if engine_key in ("local_ai", "deepseek", "claude") else 15
+                batch_size = 40 if engine_key in ("deepseek", "claude") else 15
                 seq_chunks = [llm_target_entries[i:i + batch_size] for i in range(0, total_llm, batch_size)]
 
             completed_items = assembled_count

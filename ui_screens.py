@@ -97,6 +97,13 @@ class UIScreensMixin:
         self._apply_responsive_layout()
         self._log_user_action("화면 진입: 파일/ZIP 단독 번역")
 
+    def _refresh_selected_modpack_model_badge(self):
+        if hasattr(self, "translate_model_history_label"):
+            summary = ""
+            if hasattr(self, "app_state") and hasattr(self.app_state, "get_modpack_model_summary"):
+                summary = self.app_state.get_modpack_model_summary(getattr(self, "selected_modpack_path", None), compact=False)
+            self.translate_model_history_label.configure(text=summary)
+
     def show_translate_screen(self, force=False):
         if not force and not self.selected_modpack_path:
             messagebox.showwarning("경고", "먼저 모드팩을 선택해주세요.")
@@ -106,6 +113,7 @@ class UIScreensMixin:
         self.select_screen.grid_remove()
         self.quick_translate_screen.grid_remove()
         self.translate_screen.grid()
+        self._refresh_selected_modpack_model_badge()
         self._apply_responsive_layout()
         mp_name = os.path.basename(str(self.selected_modpack_path or "").rstrip(os.sep)) or "없음"
         self._log_user_action(f"화면 진입: 번역 설정 및 진행 (모드팩={mp_name})")
@@ -760,7 +768,8 @@ class UIScreensMixin:
                 messagebox.showwarning("경고", "커스텀 API 주소와 모델명을 모두 입력해주세요.")
                 return None, None, False, None, None, None
             target_lang = self.target_lang_combo.get()
-            return engine_key, local_api_key, False, local_model, target_lang, local_url
+            is_paid = translation_engines.is_remote_paid_custom_api(local_url, local_model, local_api_key)
+            return engine_key, local_api_key, is_paid, local_model, target_lang, local_url
 
         api_key = self.api_entry.get().strip()
 

@@ -238,6 +238,8 @@ class ModpackMixin:
 
                 if hasattr(self, "app_state") and hasattr(self.app_state, "translated_history"):
                     self.app_state.translated_history.pop(modpack_dir, None)
+                    if hasattr(self.app_state, "translated_models"):
+                        self.app_state.translated_models.pop(modpack_dir, None)
                     if hasattr(self, "save_user_settings"):
                         self.save_user_settings()
 
@@ -369,6 +371,8 @@ class ModpackMixin:
             self.selected_modpack_label.configure(text="선택된 모드팩: 없음")
             self.translate_selected_label.configure(text="선택 모드팩: 없음")
             self.btn_go_translate.configure(state="disabled")
+        if hasattr(self, "_refresh_selected_modpack_model_badge"):
+            self._refresh_selected_modpack_model_badge()
 
     def relayout_modpack_cards(self, columns):
         """기존 카드를 파괴하지 않고 grid 위치만 초고속 재배치 (0ms 리사이징)"""
@@ -513,12 +517,22 @@ class ModpackMixin:
                              font=ctk.CTkFont(family=FONT_NAME, size=9),
                              text_color=subtitle_color).pack(fill="x", padx=8, pady=(1, 0))
 
+                model_summary = ""
+                if hasattr(self, "app_state") and hasattr(self.app_state, "get_modpack_model_summary"):
+                    model_summary = self.app_state.get_modpack_model_summary(path, compact=True)
+                if model_summary:
+                    ctk.CTkLabel(card, text=model_summary, anchor="w",
+                                 font=ctk.CTkFont(family=FONT_NAME, size=9),
+                                 text_color="#cbd5e1").pack(fill="x", padx=8, pady=(1, 0))
+
                 def select_this(p=path, n=name):
                     if self.selected_card_widget is not None and self.selected_card_widget.winfo_exists():
                         self.selected_card_widget.configure(border_color="#3f3f46", border_width=1)
                     self.selected_modpack_path = p
                     self.selected_modpack_label.configure(text=f"선택된 모드팩: {n}")
                     self.translate_selected_label.configure(text=f"선택 모드팩: {n}")
+                    if hasattr(self, "_refresh_selected_modpack_model_badge"):
+                        self._refresh_selected_modpack_model_badge()
                     self.btn_go_translate.configure(state="normal")
                     self.log(f"✅ 모드팩 선택됨: {n}")
                     target_card = self.modpack_cards_by_path.get(p)

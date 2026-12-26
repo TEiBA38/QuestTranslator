@@ -632,6 +632,13 @@ if ctk is not None and TkinterDnD is not None:
                                                          text_color="#fdba74")
             self.translate_selected_label.pack(side="left", padx=(12, 0))
 
+            self.translate_model_history_label = ctk.CTkLabel(
+                top, text="",
+                font=ctk.CTkFont(family=FONT_NAME, size=11),
+                text_color="#94a3b8"
+            )
+            self.translate_model_history_label.pack(side="right", padx=(12, 0))
+
             # 번역 설정 패널
             config_frame = ctk.CTkFrame(self.translate_screen, fg_color="#18181d", corner_radius=14, border_width=1, border_color="#2a2a33")
             config_frame.grid(row=1, column=0, sticky="nsew", padx=14, pady=(0, 10))
@@ -1002,6 +1009,8 @@ if ctk is not None and TkinterDnD is not None:
                     self.model_combo.set(saved_model)
                 
             self.app_state.translated_history = settings.get("translated_history", {})
+            loaded_models = settings.get("translated_models", {})
+            self.app_state.translated_models = loaded_models if isinstance(loaded_models, dict) else {}
             self.app_state.glossaries_by_lang = settings.get("glossaries_by_lang", {})
             if hasattr(self, "auto_apply_rp_var"):
                 self.auto_apply_rp_var.set(bool(settings.get("auto_apply_resourcepack", True)))
@@ -1123,6 +1132,7 @@ if ctk is not None and TkinterDnD is not None:
                     "append_english": bool(self.append_english_var.get()) if hasattr(self, "append_english_var") else True,
                     "long_text_upgrade": bool(getattr(self, "_saved_free_long_text_upgrade", self.long_text_upgrade_var.get())) if hasattr(self, "long_text_upgrade_var") else True,
                     "translated_history": self.app_state.translated_history,
+                    "translated_models": self.app_state.translated_models,
                     "glossaries_by_lang": self.app_state.glossaries_by_lang
                 }
                 with open(self.settings_path, "w", encoding="utf-8") as sf:

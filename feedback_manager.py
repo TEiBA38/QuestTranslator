@@ -33,7 +33,7 @@ def _get_worker_url():
             return w_url.rstrip("/")
     except Exception:
         pass
-    return "https://quest-translator-sync.kimraon84.workers.dev"
+    return "https://blue-butterfly-8cb8.teiba4868.workers.dev"
 
 
 def _get_tickets_file():

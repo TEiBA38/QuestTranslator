@@ -8,6 +8,7 @@ from requests.adapters import HTTPAdapter
 import threading
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from urllib.parse import urlparse
 from constants import LANG_CODES
 import translation_memory
 
@@ -322,8 +323,12 @@ def is_code_or_id(text):
     # 4. 마크다운 링크 및 시스템 태그 ($[...](...), <tag...>, {ftbquests.chapter...}, &color&, (PM2.5))
     if (t.startswith("$[") and "](" in t) or (t.startswith("<") and t.endswith(">") and " " not in t):
         return True
-    # 중괄호로 감싸진 다국어 번역 키 / 플레이스홀더 (예: {ftbquests.chapter.6.quests0.title}, {image:...})
+    # 중괄호로 감싸진 다국어 번역 키 / 플레이스홀더 / 이미지 태그 (예: {ftbquests.chapter.6.quests0.title}, &a{...}&r, {@pagebreak}, {image:...})
     if t.startswith("{") and t.endswith("}") and " " not in t and ("." in t or ":" in t or "_" in t):
+        return True
+    if re.match(r'^(?:[&§][0-9a-fk-orA-FK-OR])*\{(?:[A-Za-z0-9_.:@/-]+|image:[^}]+)\}(?:[&§][0-9a-fk-orA-FK-OR])*$', t, re.IGNORECASE):
+        return True
+    if re.match(r'^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+){2,}$', t):
         return True
     if re.match(r'^(?:[&§][0-9a-fk-orA-FK-OR])+[a-zA-Z0-9]?$', t):
         return True
@@ -394,7 +399,8 @@ def _create_gemini_client(api_key: str):
         if types is not None and hasattr(types, "HttpOptions") and hasattr(types, "HttpRetryOptions"):
             try:
                 http_opts = types.HttpOptions(
-                    retry_options=types.HttpRetryOptions(attempts=1)
+                    timeout=60000,
+                    retry_options=types.HttpRetryOptions(attempts=1),
                 )
                 client = genai.Client(api_key=api_key, http_options=http_opts)
                 _gemini_client_cache[api_key] = client
@@ -1255,8 +1261,37 @@ def translate_deepseek(text_list, api_key, ai_model=None, log_callback=None, can
     )
 
 
+def _is_local_endpoint(base_url):
+    if not base_url or not str(base_url).strip():
+        return True
+    raw = str(base_url).strip()
+    parsed = urlparse(raw if "://" in raw else f"http://{raw}")
+    host = (parsed.hostname or "").lower()
+    if not host or host in ("localhost", "127.0.0.1", "0.0.0.0", "::1", "host.docker.internal") or host.endswith(".local"):
+        return True
+    if host.startswith(("10.", "192.168.", "169.254.")):
+        return True
+    if host.startswith("172."):
+        parts = host.split(".")
+        if len(parts) >= 2 and parts[1].isdigit() and 16 <= int(parts[1]) <= 31:
+            return True
+    return False
+
+
+def is_remote_paid_custom_api(base_url, model_name, api_key):
+    """Custom API가 원격 유료 클라우드(OpenRouter 등)인지 판별합니다."""
+    if _is_local_endpoint(base_url):
+        return False
+    if not api_key or not str(api_key).strip():
+        return False
+    m = (model_name or "").strip().lower()
+    if not m or m.endswith(":free") or m == "openrouter/free":
+        return False
+    return True
+
+
 def translate_local_ai(text_list, base_url, model_name, api_key=None, log_callback=None, cancel_checker=None, reference_map=None, glossary=None, target_lang="한국어 (Korean)"):
-    """로컬 LLM(Ollama / LM Studio 등) 및 커스텀 OpenAI 호환 서버 전용 번역 엔진."""
+    """로컬 LLM(Ollama / LM Studio 등) 및 커스텀 OpenAI 호환 서버(OpenRouter 등) 전용 번역 엔진."""
     if not text_list:
         return []
     if MOCK_MODE:
@@ -1271,22 +1306,10 @@ def translate_local_ai(text_list, base_url, model_name, api_key=None, log_callba
     if not unique_unresolved:
         return resolved
 
-    system_prompt, input_json = _build_chat_batch_prompt(unique_unresolved, target_lang, glossary=glossary, use_id_mapping=False)
-    payload = {
-        "model": model_name,
-        "messages": [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": f"Input JSON: {input_json}"},
-        ],
-        "temperature": 0.1,
-    }
-
-    headers = {"Content-Type": "application/json"}
-    if api_key:
-        headers["Authorization"] = f"Bearer {api_key}"
-
     if not base_url or not str(base_url).strip():
-        raise Exception("로컬 AI 서버 URL이 설정되지 않았습니다. 설정에서 로컬 AI 주소를 확인해주세요.")
+        if log_callback:
+            log_callback("⚠️ [설정 오류] 커스텀 API 주소(Base URL)가 비어 있습니다. 예: http://localhost:11434/v1")
+        return [item if item is not None else text for item, text in zip(resolved, text_list)]
     url = str(base_url).strip().rstrip("/")
     if "169.254." in url:
         if log_callback:
@@ -1296,39 +1319,114 @@ def translate_local_ai(text_list, base_url, model_name, api_key=None, log_callba
     if not url.endswith("/chat/completions"):
         url += "/chat/completions"
 
-    try:
-        if cancel_checker and cancel_checker():
-            raise TranslationCancelledError("사용자에 의해 번역이 취소되었습니다.")
+    is_local_url = _is_local_endpoint(url)
+    is_openrouter = "openrouter.ai" in url.lower()
+    req_timeout = 300 if is_local_url else 90
+    req_max_tokens = 4096 if is_local_url else 8192
+    is_paid_remote = is_remote_paid_custom_api(base_url, model_name, api_key)
 
-        translation_memory.record_api_call(1)
-        response = requests.post(url, headers=headers, json=payload, timeout=300)
-        if response.status_code == 402 or (response.status_code in (400, 429) and _is_billing_depleted_text(response.text)):
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    if is_openrouter:
+        headers["HTTP-Referer"] = "https://github.com/TEiBA38/QuestTranslato"
+        headers["X-Title"] = "Quest Translator Pro"
+
+    system_prompt, input_json = _build_chat_batch_prompt(unique_unresolved, target_lang, glossary=glossary, use_id_mapping=False)
+    payload = {
+        "model": model_name,
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": f"Input JSON: {input_json}"},
+        ],
+        "temperature": 0.1,
+        "max_tokens": req_max_tokens,
+    }
+
+    def _retry_sub_batch(sub_texts):
+        return translate_local_ai(
+            sub_texts, base_url, model_name, api_key=api_key,
+            log_callback=log_callback, cancel_checker=cancel_checker,
+            reference_map=reference_map, glossary=glossary, target_lang=target_lang
+        )
+
+    max_attempts = 1 if is_local_url else 4
+    sess = _get_http_session()
+
+    try:
+        response = None
+        for attempt in range(1, max_attempts + 1):
+            if cancel_checker and cancel_checker():
+                raise TranslationCancelledError("사용자에 의해 번역이 취소되었습니다.")
             try:
-                import session_logger
-                session_logger.log_event("FAIL", "API_BILLING_402", f"Custom/LocalAI({model_name}) HTTP {response.status_code}")
-            except Exception:
-                pass
-            if log_callback:
-                log_callback("❌ [Custom API 결제 잔액 부족(402)] 크레딧(잔액)이 모두 소진되었습니다. 충전 후 다시 시도해주세요.")
-            raise QuotaExceededError("Custom API 유료 결제 크레딧(잔액)이 모두 소진되었습니다. 결제 페이지에서 크레딧을 충전한 뒤 다시 시도해주세요.")
+                translation_memory.record_api_call(1)
+                response = sess.post(url, headers=headers, json=payload, timeout=req_timeout)
+            except (requests.Timeout, requests.ConnectionError) as net_err:
+                if attempt >= max_attempts:
+                    raise
+                wait_sec = min(30.0, float(2 * attempt))
+                if log_callback:
+                    log_callback(f"⚠️ [API 연결 지연] {int(wait_sec)}초 후 재시도합니다... ({attempt}/{max_attempts}) - {str(net_err)[:100]}")
+                _sleep_with_cancel(wait_sec, cancel_checker)
+                continue
+
+            if response.status_code == 402 or (response.status_code in (400, 429) and _is_billing_depleted_text(response.text)):
+                try:
+                    import session_logger
+                    session_logger.log_event("FAIL", "API_BILLING_402", f"Custom/LocalAI({model_name}) HTTP {response.status_code}")
+                except Exception:
+                    pass
+                if log_callback:
+                    log_callback("❌ [Custom API 결제 잔액 부족(402)] 크레딧(잔액)이 모두 소진되었습니다. 충전 후 다시 시도해주세요.")
+                raise QuotaExceededError("Custom API 유료 결제 크레딧(잔액)이 모두 소진되었습니다. 결제 페이지에서 크레딧을 충전한 뒤 다시 시도해주세요.")
+
+            if response.status_code in (429, 500, 502, 503, 504) and attempt < max_attempts:
+                wait_sec = min(30.0, float(2 ** attempt))
+                resp_headers = getattr(response, "headers", None)
+                if hasattr(resp_headers, "get"):
+                    retry_after = resp_headers.get("Retry-After")
+                    if isinstance(retry_after, (str, int, float)):
+                        try:
+                            wait_sec = max(1.0, min(30.0, float(retry_after)))
+                        except (TypeError, ValueError):
+                            pass
+                if log_callback:
+                    log_callback(f"⚠️ [API 요청 제한/과부하({response.status_code})] {wait_sec:.0f}초 후 재시도합니다... ({attempt}/{max_attempts})")
+                _sleep_with_cancel(wait_sec, cancel_checker)
+                continue
+            break
+
         response.raise_for_status()
         data = response.json()
         try:
             u = data.get("usage") or {}
-            translation_memory.record_token_usage(u.get("prompt_tokens", 0), u.get("completion_tokens", 0), model_name=model_name, is_paid=False)
+            translation_memory.record_token_usage(u.get("prompt_tokens", 0), u.get("completion_tokens", 0), model_name=model_name, is_paid=is_paid_remote)
         except Exception:
             pass
-        raw_text = data["choices"][0]["message"]["content"].strip()
+        raw_text = re.sub(r'<think>.*?</think>', '', data["choices"][0]["message"]["content"], flags=re.DOTALL).strip()
 
-        return _merge_batch_json_response(
-            raw_text, text_list, resolved, unresolved_indices, unique_unresolved, unresolved_to_unique,
-            target_lang, log_callback=log_callback
-        )
+        try:
+            return _merge_batch_json_response(
+                raw_text, text_list, resolved, unresolved_indices, unique_unresolved, unresolved_to_unique,
+                target_lang, log_callback=log_callback, retry_fn=_retry_sub_batch
+            )
+        except Exception:
+            if len(unique_unresolved) > 1:
+                if log_callback:
+                    log_callback(f"🔄 [Custom/로컬 AI JSON 복구] 응답이 잘리거나 형식이 어긋나 배치를 절반({len(unique_unresolved)}→{len(unique_unresolved)//2})으로 나눠 재시도합니다.")
+                mid = len(unique_unresolved) // 2
+                rescued_all = _retry_sub_batch(unique_unresolved[:mid]) + _retry_sub_batch(unique_unresolved[mid:])
+                merged = list(resolved)
+                for original_pos, resolved_idx in enumerate(unresolved_indices):
+                    unique_pos = unresolved_to_unique[original_pos]
+                    merged[resolved_idx] = rescued_all[unique_pos]
+                return merged
+            raise
     except (TranslationCancelledError, QuotaExceededError):
         raise
     except Exception as e:
         if log_callback:
-            log_callback(f"⚠️ [통신/파싱 에러] 로컬 AI 호출 실패: {str(e)}")
+            log_callback(f"⚠️ [통신/파싱 에러] 로컬/Custom AI 호출 실패: {str(e)}")
         return [item if item is not None else text for item, text in zip(resolved, text_list)]
 
 
@@ -1491,6 +1589,9 @@ def auto_extract_glossary(text_samples, engine_key, api_key, ai_model=None, targ
             model_name = ai_model if ai_model else default_m
             headers = {"Content-Type": "application/json"}
             if api_key: headers["Authorization"] = f"Bearer {api_key}"
+            if "openrouter.ai" in url.lower():
+                headers["HTTP-Referer"] = "https://github.com/TEiBA38/QuestTranslato"
+                headers["X-Title"] = "Quest Translator Pro"
             payload = {"model": model_name, "messages": [{"role": "user", "content": prompt}], "temperature": 0.3}
             translation_memory.record_api_call(1)
             res = requests.post(url, headers=headers, json=payload, timeout=30)

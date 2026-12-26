@@ -66,7 +66,7 @@ SHORT_TEXT_THRESHOLD = 30
 # ====================================================================
 # cloudflare_worker.js 배포 후 발급받은 Worker URL을 입력하거나,
 # dist/cloud_config.json 에 {"worker_url": "https://..."} 형태로 저장하세요.
-DEFAULT_CLOUDFLARE_WORKER_URL = "https://quest-translator-sync.kimraon84.workers.dev"
+DEFAULT_CLOUDFLARE_WORKER_URL = "https://blue-butterfly-8cb8.teiba4868.workers.dev"
 CLOUDFLARE_WORKER_URL = os.environ.get("QUEST_CLOUDFLARE_URL", DEFAULT_CLOUDFLARE_WORKER_URL).strip()
 
 _global_cache = {}

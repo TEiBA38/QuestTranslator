@@ -525,7 +525,7 @@
   // ==============================================================================
   // Cloudflare 대시보드 -> Worker -> Settings -> Variables and Secrets 에서
   // DISCORD_WEBHOOK_URL, DISCORD_BOT_TOKEN, DISCORD_PUBLIC_KEY, DISCORD_AUDIT_WEBHOOK_URL 설정 필수
-  const DEFAULT_CHANNEL_ID = "1563501678127358094";
+  const DEFAULT_CHANNEL_ID = "";
   const DEFAULT_WEBHOOK_URL = "";
   const DEFAULT_BOT_TOKEN = "";
 
@@ -1925,7 +1925,13 @@ async function handleSetupDiscordCommands(request, env, corsHeaders) {
         headers: { ...corsHeaders, "Content-Type": "application/json" }
       });
     }
-    const appId = "1563511542568452157";
+    const appId = (env.DISCORD_APP_ID || "").trim();
+    if (!appId) {
+      return new Response(JSON.stringify({ ok: false, error: "DISCORD_APP_ID 미설정" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" }
+      });
+    }
 
     const commands = [
       {

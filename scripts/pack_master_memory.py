@@ -15,7 +15,7 @@ try:
 except Exception:
     pass
 
-DEFAULT_CLOUDFLARE_WORKER_URL = "https://quest-translator-sync.kimraon84.workers.dev"
+DEFAULT_CLOUDFLARE_WORKER_URL = "https://blue-butterfly-8cb8.teiba4868.workers.dev"
 CLOUDFLARE_WORKER_URL = os.environ.get("QUEST_CLOUDFLARE_URL", DEFAULT_CLOUDFLARE_WORKER_URL).strip().rstrip("/")
 
 SNAPSHOT_CONFIGS = [

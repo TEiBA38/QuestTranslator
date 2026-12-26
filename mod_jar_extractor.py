@@ -358,18 +358,20 @@ def _version_to_format(version_str):
     if version_str.startswith("1.21"): return 34
     return 3
 
-def create_resource_pack(output_zip_path, translated_books_map, pack_description="Translated Guidebooks", modpack_dir=None):
+def create_resource_pack(output_zip_path, translated_books_map, pack_description="Translated Guidebooks", modpack_dir=None, model_name=None):
     """
     번역된 JSON 데이터(translated_books_map)를 바탕으로 마인크래프트 리소스팩/데이터팩(.zip)을 생성합니다.
     translated_books_map 형식: { "jar_filename": { "zip_path": translated_json_data } }
     """
     p_format = get_pack_format(modpack_dir)
+    clean_model = str(model_name).strip() if model_name else ""
+    desc = f"{pack_description}\nModel: {clean_model}" if (clean_model and clean_model not in pack_description) else pack_description
     with zipfile.ZipFile(output_zip_path, 'w', zipfile.ZIP_DEFLATED) as zf:
         # 1. pack.mcmeta 생성 (리소스팩 식별자)
         pack_mcmeta = {
             "pack": {
                 "pack_format": p_format,
-                "description": pack_description
+                "description": desc
             }
         }
         zf.writestr('pack.mcmeta', json.dumps(pack_mcmeta, ensure_ascii=True, indent=2))
@@ -558,18 +560,20 @@ def extract_lang_files_from_jars(mods_dir, log_callback=None, include_ko_kr=Fals
 
     return (found_langs, found_ko_langs) if include_ko_kr else found_langs
 
-def create_lang_resource_pack(translated_langs, output_zip_path, modpack_dir=None):
+def create_lang_resource_pack(translated_langs, output_zip_path, modpack_dir=None, model_name=None):
     """
     번역된 lang 데이터를 ko_kr.lang 파일명으로 바꾸어 리소스팩으로 묶습니다.
     translated_langs: { "jar_name": { "assets/modid/lang/en_us.lang": "번역된_lang_내용" } }
     """
     p_format = get_pack_format(modpack_dir)
+    clean_model = str(model_name).strip() if model_name else ""
+    desc = f"QuestTranslatorPro Lang Translations\nModel: {clean_model}" if clean_model else "QuestTranslatorPro Lang Translations"
     with zipfile.ZipFile(output_zip_path, 'w', zipfile.ZIP_DEFLATED) as zf:
         # pack.mcmeta 생성
         pack_mcmeta = {
             "pack": {
                 "pack_format": p_format,
-                "description": "QuestTranslatorPro Lang Translations"
+                "description": desc
             }
         }
         zf.writestr("pack.mcmeta", json.dumps(pack_mcmeta, indent=4, ensure_ascii=True))
@@ -629,7 +633,7 @@ def _get_pack_icon_png_bytes():
     return blank_png
 
 
-def create_combined_resource_pack(translated_langs, translated_books_map, output_zip_path, modpack_dir=None, custom_map=None, append_english=True):
+def create_combined_resource_pack(translated_langs, translated_books_map, output_zip_path, modpack_dir=None, custom_map=None, append_english=True, model_name=None):
     """
     .lang 번역본과 Patchouli 가이드북 번역본을 하나의 리소스팩 zip으로 통합 생성합니다.
     translated_langs: { "jar_name": { "assets/modid/lang/en_us.lang": "번역내용" } }
@@ -637,7 +641,9 @@ def create_combined_resource_pack(translated_langs, translated_books_map, output
     """
     pack_png_bytes = _get_pack_icon_png_bytes()
     p_format = get_pack_format(modpack_dir)
-    pack_desc = "QuestTranslatorPro Korean Translation (EN)" if append_english else "QuestTranslatorPro Korean Translation"
+    base_desc = "QuestTranslatorPro Korean Translation (EN)" if append_english else "QuestTranslatorPro Korean Translation"
+    clean_model = str(model_name).strip() if model_name else ""
+    pack_desc = f"{base_desc}\nModel: {clean_model}" if clean_model else base_desc
     with zipfile.ZipFile(output_zip_path, 'w', zipfile.ZIP_DEFLATED) as zf:
         pack_mcmeta = {
             "pack": {
